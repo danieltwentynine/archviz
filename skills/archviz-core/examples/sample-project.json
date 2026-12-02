@@ -1,0 +1,450 @@
+{
+  "schema_version": "1.0",
+  "project": {
+    "name": "Sample warehouse",
+    "type": "industrial",
+    "units_source": "cm",
+    "origin_note": "Grid A/1 at finished ground floor",
+    "north_angle_deg": 0,
+    "revision": 0
+  },
+  "documents": [
+    {
+      "id": "D01",
+      "file": "A-101_plan.pdf",
+      "kind": "plan",
+      "title": "Ground floor plan",
+      "scale": "1:100",
+      "sheet": "A-101",
+      "notes": ""
+    },
+    {
+      "id": "D02",
+      "file": "A-201_section.pdf",
+      "kind": "section",
+      "title": "Section AA",
+      "scale": "1:100",
+      "sheet": "A-201",
+      "notes": ""
+    }
+  ],
+  "levels": [
+    {
+      "id": "L0",
+      "name": "Ground floor",
+      "elevation": 0.0,
+      "classification": "CONFIRMED",
+      "source": [
+        "D02"
+      ]
+    }
+  ],
+  "materials": [
+    {
+      "id": "M_CONC",
+      "name": "Exposed concrete",
+      "kind": "concrete",
+      "base_color": [
+        0.62,
+        0.62,
+        0.6
+      ],
+      "roughness": 0.8,
+      "classification": "CONFIRMED",
+      "source": [
+        "D01"
+      ]
+    },
+    {
+      "id": "M_GLASS",
+      "name": "Clear glass",
+      "kind": "glass",
+      "base_color": [
+        0.9,
+        0.95,
+        1.0
+      ],
+      "roughness": 0.05,
+      "transmission": 1.0,
+      "classification": "CONFIRMED",
+      "source": [
+        "D01"
+      ]
+    },
+    {
+      "id": "PLACEHOLDER_ROOF",
+      "name": "Roofing (unspecified)",
+      "kind": "roofing",
+      "placeholder": true,
+      "classification": "PENDING",
+      "source": []
+    },
+    {
+      "id": "PLACEHOLDER_GROUND",
+      "name": "Site ground (unspecified)",
+      "kind": "landscape",
+      "placeholder": true,
+      "classification": "PENDING",
+      "source": []
+    }
+  ],
+  "elements": [
+    {
+      "id": "T-001",
+      "type": "terrain",
+      "name": "Site",
+      "level": "L0",
+      "geometry": {
+        "polygon": [
+          [
+            -10,
+            -10
+          ],
+          [
+            40,
+            -10
+          ],
+          [
+            40,
+            30
+          ],
+          [
+            -10,
+            30
+          ]
+        ],
+        "z": -0.01
+      },
+      "material": "PLACEHOLDER_GROUND",
+      "source": [
+        "D01"
+      ],
+      "classification": "INFERRED",
+      "confidence": "low",
+      "notes": "Site boundary not on plan; provisional"
+    },
+    {
+      "id": "S-001",
+      "type": "slab",
+      "name": "Ground slab",
+      "level": "L0",
+      "geometry": {
+        "polygon": [
+          [
+            0,
+            0
+          ],
+          [
+            30,
+            0
+          ],
+          [
+            30,
+            20
+          ],
+          [
+            0,
+            20
+          ]
+        ],
+        "top": 0.0,
+        "thickness": 0.15
+      },
+      "material": "M_CONC",
+      "source": [
+        "D01",
+        "D02"
+      ],
+      "classification": "CONFIRMED",
+      "confidence": "high"
+    },
+    {
+      "id": "W-001",
+      "type": "wall",
+      "name": "South wall",
+      "level": "L0",
+      "geometry": {
+        "start": [
+          0,
+          0
+        ],
+        "end": [
+          30,
+          0
+        ],
+        "thickness": 0.2,
+        "height": 6.0,
+        "justification": "left"
+      },
+      "material": "M_CONC",
+      "source": [
+        "D01",
+        "D02"
+      ],
+      "classification": "CONFIRMED",
+      "confidence": "high"
+    },
+    {
+      "id": "W-002",
+      "type": "wall",
+      "name": "East wall",
+      "level": "L0",
+      "geometry": {
+        "start": [
+          30,
+          0
+        ],
+        "end": [
+          30,
+          20
+        ],
+        "thickness": 0.2,
+        "height": 6.0,
+        "justification": "left",
+        "top_profile": [
+          [
+            0,
+            6.0
+          ],
+          [
+            10,
+            8.0
+          ],
+          [
+            20,
+            6.0
+          ]
+        ]
+      },
+      "material": "M_CONC",
+      "source": [
+        "D01"
+      ],
+      "classification": "INFERRED",
+      "field_status": {
+        "height": "INFERRED"
+      },
+      "confidence": "medium",
+      "notes": "Height assumed equal to south wall Gable end to ridge 8.0 m per section AA"
+    },
+    {
+      "id": "W-003",
+      "type": "wall",
+      "name": "North wall",
+      "level": "L0",
+      "geometry": {
+        "start": [
+          30,
+          20
+        ],
+        "end": [
+          0,
+          20
+        ],
+        "thickness": 0.2,
+        "height": 6.0,
+        "justification": "left"
+      },
+      "material": "M_CONC",
+      "source": [
+        "D01"
+      ],
+      "classification": "CONFIRMED",
+      "confidence": "high"
+    },
+    {
+      "id": "W-004",
+      "type": "wall",
+      "name": "West wall",
+      "level": "L0",
+      "geometry": {
+        "start": [
+          0,
+          20
+        ],
+        "end": [
+          0,
+          0
+        ],
+        "thickness": 0.2,
+        "height": 6.0,
+        "justification": "left",
+        "top_profile": [
+          [
+            0,
+            6.0
+          ],
+          [
+            10,
+            8.0
+          ],
+          [
+            20,
+            6.0
+          ]
+        ]
+      },
+      "material": "M_CONC",
+      "source": [
+        "D01"
+      ],
+      "classification": "CONFIRMED",
+      "confidence": "high",
+      "notes": "Gable end to ridge 8.0 m per section AA"
+    },
+    {
+      "id": "O-001",
+      "type": "opening",
+      "name": "Loading door",
+      "level": "L0",
+      "geometry": {
+        "host": "W-001",
+        "offset": 5.0,
+        "width": 4.0,
+        "sill": 0.0,
+        "height": 4.5,
+        "kind": "door"
+      },
+      "source": [
+        "D01"
+      ],
+      "classification": "CONFIRMED",
+      "confidence": "high"
+    },
+    {
+      "id": "O-002",
+      "type": "opening",
+      "name": "Office window",
+      "level": "L0",
+      "geometry": {
+        "host": "W-001",
+        "offset": 20.0,
+        "width": 3.0,
+        "sill": 1.1,
+        "height": 1.2,
+        "kind": "window"
+      },
+      "source": [
+        "D01"
+      ],
+      "classification": "CONFIRMED",
+      "confidence": "high"
+    },
+    {
+      "id": "C-001",
+      "type": "column",
+      "name": "Column B/2",
+      "level": "L0",
+      "geometry": {
+        "center": [
+          15,
+          10
+        ],
+        "shape": "rect",
+        "size": [
+          0.4,
+          0.4
+        ],
+        "height": 6.0
+      },
+      "material": "M_CONC",
+      "source": [
+        "D01"
+      ],
+      "classification": "CONFIRMED",
+      "confidence": "high"
+    },
+    {
+      "id": "R-001",
+      "type": "roof",
+      "name": "Main roof",
+      "level": "L0",
+      "geometry": {
+        "kind": "gable",
+        "origin": [
+          0,
+          0
+        ],
+        "size": [
+          30,
+          20
+        ],
+        "eave_abs": 6.0,
+        "ridge_abs": 8.0,
+        "ridge_axis": "x",
+        "thickness": 0.1,
+        "overhang": 0.5
+      },
+      "material": "PLACEHOLDER_ROOF",
+      "source": [
+        "D02"
+      ],
+      "classification": "CONFIRMED",
+      "confidence": "high"
+    },
+    {
+      "id": "ST-001",
+      "type": "stair",
+      "name": "Mezzanine stair",
+      "level": "L0",
+      "geometry": {
+        "origin": [
+          25,
+          15
+        ],
+        "width": 1.2,
+        "run": 3.6,
+        "rise": 2.88,
+        "steps": 16,
+        "direction_deg": 180
+      },
+      "material": "M_CONC",
+      "source": [
+        "D01"
+      ],
+      "classification": "INFERRED",
+      "confidence": "medium",
+      "notes": "Steps count scaled from plan"
+    },
+    {
+      "id": "B-001",
+      "type": "box",
+      "name": "Equipment pad",
+      "level": "L0",
+      "geometry": {
+        "origin": [
+          32,
+          2
+        ],
+        "size": [
+          3,
+          2,
+          0.3
+        ]
+      },
+      "material": "M_CONC",
+      "source": [
+        "D01"
+      ],
+      "classification": "CONFIRMED",
+      "confidence": "high"
+    }
+  ],
+  "views": [],
+  "issues": [
+    {
+      "id": "I-001",
+      "kind": "pending",
+      "description": "Roofing material not specified",
+      "affects": [
+        "R-001"
+      ],
+      "documents": [
+        "D02"
+      ],
+      "status": "open",
+      "resolution": ""
+    }
+  ],
+  "revisions": []
+}

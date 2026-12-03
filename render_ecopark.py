@@ -3,19 +3,19 @@ render_ecopark.py — render SketchUp views of the ecopark in Blender (Blender 4
 
 Two steps:
 
-  1) SETUP  — imports the SketchUp export, assigns materials, sets up sky + sun,
-              and creates one camera per reference screenshot (screenshot shown as an
-              overlay so you can line the camera up). Saves a .blend.
+    1) SETUP  — imports the SketchUp export, assigns materials, sets up sky + sun,
+        and creates one camera per reference screenshot (screenshot shown as an
+        overlay so you can line the camera up). Saves a .blend.
 
-     blender -b -P render_ecopark.py -- setup \
-         --model ~/ecopark/ecopark.fbx \
-         --refs ~/ecopark/1.jpg ~/ecopark/3d.jpg \
-         --out ~/ecopark/render
+    blender -b -P render_ecopark.py -- setup \
+        --model ~/ecopark/ecopark.fbx \
+        --refs ~/ecopark/1.jpg ~/ecopark/3d.jpg \
+        --out ~/ecopark/render
 
-  2) RENDER — renders every camera whose name starts with CAM_.
+    2) RENDER — renders every camera whose name starts with CAM_.
 
-     blender -b ~/ecopark/render/ecopark.blend -P render_ecopark.py -- render --preview
-     blender -b ~/ecopark/render/ecopark.blend -P render_ecopark.py -- render --samples 256
+    blender -b ~/ecopark/render/ecopark.blend -P render_ecopark.py -- render --preview
+    blender -b ~/ecopark/render/ecopark.blend -P render_ecopark.py -- render --samples 256
 
 Supported model formats: .fbx, .obj, .glb/.gltf, .usd/.usdz, .dae (only if your Blender
 still has Collada import).
@@ -28,6 +28,9 @@ import argparse
 import math
 import os
 import sys
+import warnings
+
+warnings.filterwarnings("ignore", category=DeprecationWarning)
 
 import bpy
 from mathutils import Vector
@@ -39,25 +42,46 @@ from mathutils import Vector
 # "keep_texture": True -> if the SketchUp material already has an image texture,
 # keep it and only adjust roughness/bump.
 # ---------------------------------------------------------------------------
-MATERIAL_RULES = [
-    # (keywords, settings)
-    (["thatch", "palha", "sape", "sapê", "piacava", "piaçava", "cobertura", "roof", "telhado"],
-     dict(color=(0.20, 0.11, 0.04), roughness=0.95, bump=0.6, bump_scale=60.0, keep_texture=True)),
-    (["grass", "grama", "gramado", "lawn", "vegeta", "jardim", "verde", "green"],
-     dict(color=(0.11, 0.22, 0.06), roughness=0.9, bump=0.3, bump_scale=120.0, keep_texture=True)),
-    (["asphalt", "asfalto", "road", "estrada", "via", "pavimento", "rua", "street"],
-     dict(color=(0.05, 0.05, 0.055), roughness=0.85, bump=0.15, bump_scale=200.0, keep_texture=True)),
-    (["glass", "vidro", "janela", "window", "esquadria_vidro"],
-     dict(color=(0.75, 0.85, 0.88), roughness=0.02, transmission=1.0, ior=1.45, keep_texture=False)),
-    (["wood", "madeira", "eucalipto", "pilar", "column", "coluna", "timber"],
-     dict(color=(0.12, 0.06, 0.02), roughness=0.6, bump=0.15, bump_scale=40.0, keep_texture=True)),
-    (["wall", "parede", "reboco", "plaster", "taipa", "adobe", "tijolo"],
-     dict(color=(0.80, 0.74, 0.62), roughness=0.85, bump=0.05, bump_scale=80.0, keep_texture=True)),
-    (["concrete", "concreto", "cimento", "piso", "calcada", "calçada"],
-     dict(color=(0.55, 0.54, 0.52), roughness=0.8, bump=0.05, bump_scale=80.0, keep_texture=True)),
-    (["water", "agua", "água", "lago", "lake", "pond"],
-     dict(color=(0.05, 0.12, 0.14), roughness=0.03, keep_texture=False)),
-]
+MATERIAL_RULES = {
+    # name: (keywords, settings)
+    "thatch":   (["thatch", "palha", "sape", "sapê", "piacava", "piaçava", "cobertura", "roof", "telhado"],
+                dict(color=(0.20, 0.11, 0.04), roughness=0.95, bump=0.6, bump_scale=60.0, keep_texture=True)),
+    "grass":    (["grass", "grama", "gramado", "lawn", "vegeta", "jardim", "verde", "green"],
+                dict(color=(0.11, 0.22, 0.06), roughness=0.9, bump=0.3, bump_scale=120.0, keep_texture=True)),
+    "asphalt":  (["asphalt", "asfalto", "road", "estrada", "pavimento", "street"],
+                dict(color=(0.05, 0.05, 0.055), roughness=0.85, bump=0.15, bump_scale=200.0, keep_texture=True)),
+    "glass":    (["glass", "vidro", "janela", "window"],
+                dict(color=(0.75, 0.85, 0.88), roughness=0.02, transmission=1.0, ior=1.45, keep_texture=False)),
+    "wood":     (["wood", "madeira", "eucalipto", "pilar", "column", "coluna", "timber"],
+                dict(color=(0.12, 0.06, 0.02), roughness=0.6, bump=0.15, bump_scale=40.0, keep_texture=True)),
+    "plaster":  (["wall", "parede", "reboco", "plaster", "taipa", "adobe", "tijolo"],
+                dict(color=(0.80, 0.74, 0.62), roughness=0.85, bump=0.05, bump_scale=80.0, keep_texture=True)),
+    "concrete": (["concrete", "concreto", "cimento", "piso", "calcada", "calçada"],
+                dict(color=(0.55, 0.54, 0.52), roughness=0.8, bump=0.05, bump_scale=80.0, keep_texture=True)),
+    "green_roof": (["telhado_verde", "green_roof"],
+                dict(color=(0.16, 0.22, 0.12), roughness=0.95, bump=0.4, bump_scale=150.0, keep_texture=True)),
+    "metal":    (["metal", "aluminum", "aluminio", "alumínio", "inox", "cromado"],
+                dict(color=(0.6, 0.6, 0.6), roughness=0.35, metallic=1.0, keep_texture=True)),
+    "water":    (["water", "agua", "água", "lago", "lake", "pond"],
+                dict(color=(0.05, 0.12, 0.14), roughness=0.03, keep_texture=False)),
+}
+
+# Exact material names -> rule name above. Use this when SketchUp names don't
+# contain a useful keyword (e.g. "D07_Ochre_Flame": "thatch"). Wins over keywords.
+MATERIAL_ASSIGN = {
+    # ecopark model — identified with the 'key' renders
+    "_auto_4": "grass",          # main terrain
+    "_auto_5": "grass",          # terrain zones (overlap _auto_4 -> must match it)
+    "_auto_7": "grass",
+    "FrontColor": "grass",       # unpainted faces, shown green in her SketchUp style
+    "D07_Ochre_Flame": "asphalt",  # winding paths
+    "_auto_1": "asphalt",        # outer roads
+    "istockphoto_134098730_612x612": "thatch",  # conical hut roofs (texture kept)
+    "F01_Seafoam_Drift": "green_roof",          # flat roofs of round buildings
+    "Brick_05_1K": "plaster",    # building walls (texture kept)
+    "M03_Pewter_Shine": "concrete",  # hut bases
+    "_auto_2": "water",          # ponds — confirm
+}
 
 SKETCHUP_FOV_DEG = 35.0  # SketchUp default field of view (vertical). Change if hers differs.
 
@@ -92,6 +116,10 @@ def parse_args():
     r.add_argument("--out", default="", help="render folder (default: <blend folder>/renders)")
     r.add_argument("--exposure", type=float, default=0.0)
     r.add_argument("--cpu", action="store_true", help="force CPU instead of GPU (Metal)")
+
+    k = sub.add_parser("key", help="flat colour-coded render to identify materials")
+    k.add_argument("--top", type=int, default=12, help="how many of the largest materials to colour")
+    k.add_argument("--out", default="", help="folder (default: <blend folder>/renders)")
     return p.parse_args(argv)
 
 
@@ -127,6 +155,11 @@ def import_model(path):
     before = set(bpy.data.objects)
 
     if ext == ".fbx":
+        with open(path, "rb") as f:
+            if not f.read(20).startswith(b"Kaydara FBX Binary"):
+                sys.exit("This FBX was saved as ASCII (text), which Blender can't import.\n"
+                        "Re-export from SketchUp: Export > 3D Model > FBX > Options > untick "
+                        "'Export to ASCII file'. Or export .obj instead.")
         bpy.ops.import_scene.fbx(filepath=path)
     elif ext == ".obj":
         if hasattr(bpy.ops.wm, "obj_import"):
@@ -213,7 +246,10 @@ def apply_materials(objs):
     unmatched = []
     for mat in sorted(mats, key=lambda m: m.name):
         lname = mat.name.lower()
-        rule = next((r for kws, r in MATERIAL_RULES if any(k in lname for k in kws)), None)
+        key = MATERIAL_ASSIGN.get(mat.name)
+        if key is None:
+            key = next((k for k, (kws, _) in MATERIAL_RULES.items() if any(w in lname for w in kws)), None)
+        rule = MATERIAL_RULES[key][1] if key in MATERIAL_RULES else None
         bsdf = principled(mat)
         if bsdf is None:
             unmatched.append(mat.name + " (no Principled BSDF)")
@@ -234,13 +270,42 @@ def apply_materials(objs):
         if "transmission" in rule:
             set_input(bsdf, ["Transmission Weight", "Transmission"], rule["transmission"])
             set_input(bsdf, ["IOR"], rule.get("ior", 1.45))
+        if "metallic" in rule:
+            set_input(bsdf, ["Metallic"], rule["metallic"])
         if rule.get("bump") and not bsdf.inputs["Normal"].is_linked:
             add_bump(mat, bsdf, rule["bump"], rule["bump_scale"])
-        log(f"material  {mat.name!r:40} -> rule ({'texture kept' if has_tex and rule.get('keep_texture') else 'colour set'})")
+        log(f"material  {mat.name!r:40} -> {key} ({'texture kept' if has_tex and rule.get('keep_texture') else 'colour set'})")
     if unmatched:
-        log("UNMATCHED materials (left as SketchUp colours, matte). Add keywords to MATERIAL_RULES if needed:")
+        log("UNMATCHED materials (left as SketchUp colours, matte). Map them in MATERIAL_ASSIGN:")
         for n in unmatched:
             log("   -", n)
+    material_report(objs)
+
+
+def material_report(objs):
+    """Print every material's colour and total surface area — biggest first.
+    The largest areas are usually terrain, paths and roofs."""
+    area, users = {}, {}
+    for o in objs:
+        if o.type != "MESH":
+            continue
+        s = o.matrix_world.to_scale()
+        k = abs(s.x * s.y * s.z) ** (2 / 3)
+        slots = o.material_slots
+        for poly in o.data.polygons:
+            if poly.material_index < len(slots) and slots[poly.material_index].material:
+                m = slots[poly.material_index].material
+                area[m.name] = area.get(m.name, 0.0) + poly.area * k
+                users[m.name] = m
+    log("MATERIAL REPORT (area m2 | colour sRGB hex | texture? | name):")
+    for name, a in sorted(area.items(), key=lambda x: -x[1]):
+        m = users[name]
+        b = principled(m)
+        tex = "tex" if b and b.inputs["Base Color"].is_linked else "   "
+        c = b.inputs["Base Color"].default_value if b else (0, 0, 0, 1)
+        srgb = [(12.92 * v if v <= 0.0031308 else 1.055 * v ** (1 / 2.4) - 0.055) for v in c[:3]]
+        hexc = "#" + "".join(f"{max(0, min(255, round(v * 255))):02x}" for v in srgb)
+        log(f"   {a:>12,.1f} | {hexc} | {tex} | {name}")
 
 
 def setup_world(sun_az, sun_el):
@@ -323,6 +388,13 @@ def add_cameras(refs, mn, mx):
         cam.location = center + off * span + Vector((0, 0, mx.z - center.z))
         cam.rotation_euler = (center - cam.location).to_track_quat("-Z", "Y").to_euler()
         rx, ry = 1920, 1192
+        if ref and not os.path.isfile(os.path.abspath(os.path.expanduser(ref))):
+            folder = os.path.dirname(os.path.abspath(os.path.expanduser(ref)))
+            imgs = [f for f in os.listdir(folder) if f.lower().endswith((".jpg", ".jpeg", ".png"))] \
+                if os.path.isdir(folder) else []
+            log(f"WARNING: reference '{ref}' not found — camera created without overlay. "
+                f"Images in that folder: {imgs or 'none'}")
+            ref = None
         if ref:
             refp = os.path.abspath(os.path.expanduser(ref))
             img = bpy.data.images.load(refp)
@@ -441,9 +513,93 @@ def do_render(a):
         log(f"saved {path}")
 
 
+KEY_COLOURS = [
+    ("RED", (1, 0, 0)), ("BLUE", (0, 0.2, 1)), ("YELLOW", (1, 0.9, 0)), ("MAGENTA", (1, 0, 1)),
+    ("CYAN", (0, 1, 1)), ("ORANGE", (1, 0.4, 0)), ("PURPLE", (0.4, 0, 0.8)), ("LIME", (0.5, 1, 0)),
+    ("PINK", (1, 0.6, 0.75)), ("BROWN", (0.35, 0.18, 0.05)), ("NAVY", (0, 0, 0.3)), ("TEAL", (0, 0.45, 0.4)),
+]
+
+
+def material_areas(objs):
+    area, mats = {}, {}
+    for o in objs:
+        if o.type != "MESH":
+            continue
+        sc = o.matrix_world.to_scale()
+        k = abs(sc.x * sc.y * sc.z) ** (2 / 3)
+        slots = o.material_slots
+        for poly in o.data.polygons:
+            if poly.material_index < len(slots) and slots[poly.material_index].material:
+                m = slots[poly.material_index].material
+                area[m.name] = area.get(m.name, 0.0) + poly.area * k
+                mats[m.name] = m
+    return sorted(((n, a, mats[n]) for n, a in area.items()), key=lambda x: -x[1])
+
+
+def do_key(a):
+    """Renders flat images where each large material has a loud colour. Does not save the .blend."""
+    sc = bpy.context.scene
+    col = bpy.data.collections.get("01_Model")
+    objs = list(col.all_objects) if col else [o for o in sc.objects if o.type == "MESH"]
+    ranked = material_areas(objs)
+    top = ranked[:min(a.top, len(KEY_COLOURS))]
+    for _, _, m in ranked:
+        m.diffuse_color = (0.25, 0.25, 0.25, 1)          # everything else: dark grey
+    env = bpy.data.collections.get("09_Environment")
+    if env:
+        for o in env.all_objects:
+            for s in getattr(o, "material_slots", []):
+                if s.material:
+                    s.material.diffuse_color = (0.08, 0.08, 0.08, 1)
+    log("MATERIAL KEY (colour = material, largest first; everything else dark grey):")
+    for (cname, rgb), (name, area, m) in zip(KEY_COLOURS, top):
+        m.diffuse_color = (*rgb, 1)
+        log(f"   {cname:8} {area:>12,.1f} m2  {name}")
+
+    sc.render.engine = "BLENDER_WORKBENCH"
+    sh = sc.display.shading
+    sh.light = "FLAT"
+    sh.color_type = "MATERIAL"
+    sc.render.image_settings.file_format = "PNG"
+    sc.view_settings.view_transform = "Standard"
+
+    blend_dir = os.path.dirname(bpy.data.filepath) or os.getcwd()
+    out = os.path.abspath(os.path.expanduser(a.out)) if a.out else os.path.join(blend_dir, "renders")
+    os.makedirs(out, exist_ok=True)
+
+    cams = [o for o in sc.objects if o.type == "CAMERA" and o.name.startswith("CAM_")]
+    # plus a straight-down view of the whole site
+    mn, mx = bounds(objs)
+    cd = bpy.data.cameras.new("KEY_top")
+    cd.type = "ORTHO"
+    w, h = mx.x - mn.x, mx.y - mn.y
+    cd.ortho_scale = max(w, h) * 1.05
+    cd.clip_end = (mx.z - mn.z) + 2000
+    top_cam = bpy.data.objects.new("KEY_top", cd)
+    sc.collection.objects.link(top_cam)
+    top_cam.location = ((mn.x + mx.x) / 2, (mn.y + mx.y) / 2, mx.z + 500)
+    top_cam["ref_w"], top_cam["ref_h"] = (1600, max(200, int(1600 * h / w))) if w >= h else (max(200, int(1600 * w / h)), 1600)
+
+    for cam in cams + [top_cam]:
+        sc.camera = cam
+        if cam is top_cam:
+            sc.render.resolution_x, sc.render.resolution_y = cam["ref_w"], cam["ref_h"]
+        else:
+            sc.render.resolution_x = int(cam.get("ref_w", 1920) * 1.5)
+            sc.render.resolution_y = int(cam.get("ref_h", 1192) * 1.5)
+        sc.render.resolution_percentage = 100
+        path = os.path.join(out, f"KEY_{cam.name}.png")
+        sc.render.filepath = path
+        bpy.ops.render.render(write_still=True)
+        log(f"saved {path}")
+    log("Key images only — the .blend was not changed.")
+
+
 if __name__ == "__main__":
     args = parse_args()
     if args.mode == "setup":
         do_setup(args)
+    elif args.mode == "key":
+        do_key(args)
     else:
         do_render(args)

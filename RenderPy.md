@@ -12,12 +12,14 @@ It imports the exported model, assigns materials based on their names, sets up a
 
 - **Imports** `.fbx`, `.obj`, `.glb`/`.gltf` and `.usd`/`.usdz` files. It also imports `.dae` if your Blender build still includes Collada.
 - **Assigns materials by name.** It matches English and Portuguese keywords such as thatch/palha, grass/grama, asphalt/asfalto, wood/madeira, glass/vidro and wall/parede. Existing image textures are kept.
-- **Lists unmatched materials** in the console, so you know which ones to add to the rules.
+- **Lists unmatched materials** in the console, along with a **material report** showing each material's area, colour and whether it has a texture.
+- **`key` mode** renders flat, colour-coded images (one per camera plus a top view of the whole site), so you can see which material is the grass, the roads or the roofs.
+- **`MATERIAL_ASSIGN`** maps exact SketchUp material names (e.g. `_auto_4`, `FrontColor`) to a material type.
 - **Lighting:** a physical sky plus a sun lamp. You can set the sun's azimuth and elevation.
 - **Reference-matched cameras:** each screenshot becomes a semi-transparent camera overlay. The field of view is preset to SketchUp's default 35° (vertical).
 - **GPU rendering** where available: Metal on Apple Silicon, then OptiX/CUDA, HIP and oneAPI, with CPU as the fallback.
 - **Preview mode** for quick framing checks before the final renders.
-- **Blender versions:** written for Blender 4.2+ and 5.x, tested with Blender 5.3.
+- **Blender versions:** written for Blender 4.2+ and 5.x, used with Blender 5.3 on Windows.
 
 ---
 
@@ -38,8 +40,11 @@ It imports the exported model, assigns materials based on their names, sets up a
 The workflow has three steps:
 
 1. **Setup:** import the model, assign materials, add the sky, sun and cameras, and save a `.blend` file.
-2. **Align the cameras** in the Blender UI. This is the only manual step.
-3. **Render** every camera whose name starts with `CAM_`.
+2. **Key** (optional): render colour-coded images to identify materials, then map them in `MATERIAL_ASSIGN` and run setup again.
+3. **Align the cameras** in the Blender UI. This is the only manual step.
+4. **Render** every camera whose name starts with `CAM_`.
+
+See **[WORKFLOW.md](WORKFLOW.md)** for the full step-by-step guide, with a worked example and troubleshooting.
 
 Recommended folder layout:
 
@@ -60,7 +65,10 @@ cd ~/ecopark
 # 1. Setup
 $B -b -P render_ecopark.py -- setup --model ecopark.fbx --refs view1.jpg view2.jpg --out render
 
-# 3. Render (after aligning cameras)
+# 2. Identify materials (optional)
+$B -b render/ecopark.blend -P render_ecopark.py -- key
+
+# 4. Render (after aligning cameras)
 $B -b render/ecopark.blend -P render_ecopark.py -- render --preview
 $B -b render/ecopark.blend -P render_ecopark.py -- render --samples 256
 ```
@@ -77,7 +85,10 @@ cd "$HOME\Documents\ecopark"
 # 1. Setup
 & $B -b -P render_ecopark.py -- setup --model ecopark.fbx --refs view1.jpg view2.jpg --out render
 
-# 3. Render
+# 2. Identify materials (optional)
+& $B -b render\ecopark.blend -P render_ecopark.py -- key
+
+# 4. Render
 & $B -b render\ecopark.blend -P render_ecopark.py -- render --preview
 & $B -b render\ecopark.blend -P render_ecopark.py -- render --samples 256
 ```
@@ -93,7 +104,7 @@ blender -b render/ecopark.blend -P render_ecopark.py -- render --samples 256
 
 > Keep the standalone `--` before `setup` / `render`. Blender passes everything after it to the script.
 
-### 2. Aligning the cameras
+### 3. Aligning the cameras
 
 1. Open `render/ecopark.blend` in Blender.
 2. Select a camera, for example `CAM_V01_ground`, and press **Numpad 0** to look through it.
@@ -119,6 +130,13 @@ Renders are written to `render/renders/` as `CAM_<name>_<engine>_<samples>spp_<p
 | `--sun-azimuth` | `225` | Sun direction in degrees (0 = +Y, the model's north) |
 | `--sun-elevation` | `35` | Sun height above the horizon, in degrees |
 
+### `key`
+
+| Option | Default | Description |
+|---|---|---|
+| `--top` | `12` | How many of the largest materials to colour |
+| `--out` | `<blend folder>/renders` | Where to save the key images |
+
 ### `render`
 
 | Option | Default | Description |
@@ -136,22 +154,36 @@ Renders are written to `render/renders/` as `CAM_<name>_<engine>_<samples>spp_<p
 
 ## Customising materials
 
-Edit `MATERIAL_RULES` at the top of the script. A material gets a rule's settings if its name contains one of the rule's keywords (case-insensitive):
+Two places at the top of the script control materials.
+
+**`MATERIAL_RULES`** defines the material types and the keywords that select them:
 
 ```python
-(["thatch", "palha", "sape", "roof", "telhado"],
- dict(color=(0.20, 0.11, 0.04), roughness=0.95, bump=0.6, bump_scale=60.0, keep_texture=True)),
+"thatch": (["thatch", "palha", "sape", "roof", "telhado"],
+           dict(color=(0.20, 0.11, 0.04), roughness=0.95, bump=0.6, bump_scale=60.0, keep_texture=True)),
+```
+
+Available types: `thatch`, `grass`, `asphalt`, `glass`, `wood`, `plaster`, `concrete`, `green_roof`, `metal`, `water`.
+
+**`MATERIAL_ASSIGN`** maps exact material names to a type. Use it when names carry no keyword; it wins over the keywords:
+
+```python
+MATERIAL_ASSIGN = {
+    "_auto_4": "grass",
+    "istockphoto_134098730_612x612": "thatch",
+}
 ```
 
 | Key | Meaning |
 |---|---|
 | `color` | Base colour (linear RGB, 0–1) |
 | `roughness` | 0 = mirror, 1 = fully matte |
+| `metallic` | 1 for metals |
 | `bump`, `bump_scale` | Strength and scale of a procedural noise bump |
 | `transmission`, `ior` | For glass |
 | `keep_texture` | Keep an existing SketchUp image texture instead of replacing it with `color` |
 
-Materials that match no rule keep their SketchUp colour, made matte. The setup step lists them under `UNMATCHED`.
+Materials that match nothing keep their SketchUp colour, made matte. Run setup again after editing (before aligning cameras).
 
 If SketchUp used a different field of view, change `SKETCHUP_FOV_DEG`.
 
@@ -161,6 +193,8 @@ If SketchUp used a different field of view, change `SKETCHUP_FOV_DEG`.
 
 | Problem | Fix |
 |---|---|
+| `ASCII FBX files are not supported` | Re-export FBX with "Export to ASCII file" unticked, or use OBJ |
+| `Cannot load image file` / everything grey after OBJ import | Keep `name.obj`, `name.mtl` and the `name/` texture folder together with their original names |
 | `This Blender has no Collada (.dae) import` | Export `.fbx` or `.obj` from SketchUp instead |
 | `WARNING: model looks huge` | The model was exported in mm or inches. Re-export in metres |
 | Console says `rendering on CPU` | Check that your GPU is listed in *Edit → Preferences → System*. Older GPUs may not be supported |
